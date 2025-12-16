@@ -3,10 +3,11 @@ package guard
 import (
 	"context"
 	"fmt"
-	"github.com/docker/docker/api/types"
-	"github.com/youcd/toolkit/log"
 	"strings"
 	"sync"
+
+	"github.com/docker/docker/api/types/container"
+	"github.com/youcd/toolkit/log"
 )
 
 var (
@@ -14,8 +15,7 @@ var (
 	once  sync.Once
 )
 
-func Pipe(containers []string) {
-	ctx := context.Background()
+func Pipe(ctx context.Context, containers []string) {
 	var err error
 	once.Do(func() {
 		guard, err = NewGuard(ctx, containers)
@@ -26,7 +26,7 @@ func Pipe(containers []string) {
 
 	containerList := getContainerJSONByName(ctx, guard.containers...)
 	if len(containerList) == 0 {
-		log.Error("no containers found")
+		log.WithCtx(ctx).Error("no containers found")
 		return
 	}
 
@@ -34,7 +34,7 @@ func Pipe(containers []string) {
 	for _, c := range containerList {
 		createTime, repoTag, err := guard.ImageCreateTimeAndRepoTag(ctx, c)
 		if err != nil {
-			log.Warnf("get image create time error: %v", err)
+			log.WithCtx(ctx).Warnf("get image create time error: %v", err)
 			continue
 		}
 		containerInfos = append(containerInfos, &containerInfo{
@@ -49,7 +49,7 @@ func Pipe(containers []string) {
 
 	mirrors, err := guard.ListRegistryMirrors(ctx)
 	if err != nil {
-		log.Errorf("get registry mirrors error: %v", err)
+		log.WithCtx(ctx).Errorf("get registry mirrors error: %v", err)
 		return
 	}
 	for _, info := range containerInfos {
@@ -58,7 +58,7 @@ func Pipe(containers []string) {
 
 	for _, info := range containerInfos {
 		if err := guard.RegistryMirrorInspect(info); err != nil {
-			log.Debugf("registry inspect error: %v", err)
+			log.WithCtx(ctx).Debugf("registry inspect error: %v", err)
 		}
 	}
 
@@ -66,13 +66,13 @@ func Pipe(containers []string) {
 	for _, info := range containerInfos {
 		for _, img := range info.RemoteImages {
 			if info.CurrentImage.ImageID == img.ImageID {
-				log.Infow("checkImageID", "container", info.Name, "ImageID", img.ImageID)
+				log.WithCtx(ctx).Infow("checkImageID", "container", info.Name, "ImageID", img.ImageID)
 				break
 			}
 			if img.ImageCreate.After(info.CurrentImage.ImageCreate) {
 				if curr, exists := updateMap[info.Name]; !exists || img.ImageCreate.After(curr.ImageCreate) {
 					updateMap[info.Name] = img
-					log.Debugf("found newer image: %s -> %s", info.Name, img.Repository)
+					log.WithCtx(ctx).Debugf("found newer image: %s -> %s", info.Name, img.Repository)
 				}
 				break
 			}
@@ -86,13 +86,13 @@ func Pipe(containers []string) {
 			defer wg.Done()
 
 			newImage := fmt.Sprintf("%s:%s", img.Reference.Context().RepositoryStr(), img.Reference.Identifier())
-			log.Infof("updating container: %s to release time:  %s", name, img.ImageCreate.Format("2006-01-02 15:04:05"))
+			log.WithCtx(ctx).Infof("updating container: %s to release time:  %s", name, img.ImageCreate.Format("2006-01-02 15:04:05"))
 			if err := guard.ImagePull(ctx, img.Repository, func(_ string) string { return newImage }); err != nil {
-				log.Errorf("pull image error: %v", err)
+				log.WithCtx(ctx).Errorf("pull image error: %v", err)
 				return
 			}
 			if err := guard.UpdateContainerImage(ctx, name, newImage); err != nil {
-				log.Errorf("update container error: %v", err)
+				log.WithCtx(ctx).Errorf("update container error: %v", err)
 			}
 		}(name, img)
 	}
@@ -101,12 +101,12 @@ func Pipe(containers []string) {
 	// todo: clean up unused images
 }
 
-func getContainerJSONByName(ctx context.Context, names ...string) []types.ContainerJSON {
-	var list []types.ContainerJSON
+func getContainerJSONByName(ctx context.Context, names ...string) []container.InspectResponse {
+	var list []container.InspectResponse
 	for _, name := range names {
 		inspect, err := guard.DockerCLIClient.Client().ContainerInspect(ctx, name)
 		if err != nil {
-			log.Error(err)
+			log.WithCtx(ctx).Error(err)
 			continue
 		}
 		list = append(list, inspect)

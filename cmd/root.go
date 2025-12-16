@@ -1,11 +1,13 @@
 package cmd
 
 import (
+	"context"
 	"fmt"
-	"github.com/spf13/cobra"
-	"github.com/youcd/toolkit/log"
 	"image_guard/guard"
 	"os"
+
+	"github.com/spf13/cobra"
+	"github.com/youcd/toolkit/log"
 )
 
 //nolint:gochecknoglobals
@@ -17,7 +19,7 @@ var (
 
 //nolint:gochecknoinits
 func init() {
-	log.Init(true)
+	log.Init(nil)
 	log.SetLogLevel("info")
 	rootCmd.AddCommand(versionCmd)
 	rootCmd.PersistentFlags().StringVarP(&schedule, "schedule", "s", "0 */1 * * *", "cron schedule")
@@ -29,7 +31,8 @@ var rootCmd = &cobra.Command{
 	Use:   Name,
 	Short: Name + "watch container image update",
 
-	Run: func(_ *cobra.Command, _ []string) {
+	Run: func(ctx *cobra.Command, _ []string) {
+		go guard.Pipe(ctx.Context(), containers)
 		guard.CronScheduling(schedule, containers)
 		fmt.Println("image_guard is running...")
 		select {}
@@ -38,7 +41,7 @@ var rootCmd = &cobra.Command{
 
 func Execute() {
 	if err := rootCmd.Execute(); err != nil {
-		log.Error(err)
+		log.WithCtx(context.Background()).Error(err)
 		os.Exit(1)
 	}
 }

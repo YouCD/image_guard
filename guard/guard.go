@@ -70,14 +70,14 @@ func NewGuard(ctx context.Context, containers []string) (*Guard, error) {
 	if len(containers) == 0 {
 		cl, err := d.ContainerList(ctx)
 		if err != nil {
-			log.Errorf("get container list error: %v", err)
+			log.WithCtx(ctx).Errorf("get container list error: %v", err)
 			return nil, err
 		}
 		for _, c := range cl {
 			containers = append(containers, strings.TrimPrefix(c.Names[0], "/"))
 		}
 	}
-	log.Infof("watch containers: %s", strings.Join(containers, ","))
+	log.WithCtx(ctx).Infof("watch containers: %s", strings.Join(containers, ","))
 	return &Guard{Docker: d, containers: containers}, nil
 }
 
@@ -127,7 +127,7 @@ func (g *Guard) ImageCreateTimeAndRepoTag(ctx context.Context, container types.C
 	if len(img.RepoTags) == 0 {
 		return created, "", nil
 	}
-	log.Debugf("ImageCreateTimeAndRepoTag: %s, %s", created, img.RepoTags[0])
+	log.WithCtx(ctx).Debugf("ImageCreateTimeAndRepoTag: %s, %s", created, img.RepoTags[0])
 	return created, img.RepoTags[0], nil
 }
 
@@ -145,7 +145,7 @@ func (g *Guard) RegistryMirrorInspect(c *containerInfo) error {
 	var errs []error
 
 	for _, mirror := range c.RegistryMirrors {
-		log.Infow("RegistryMirrorInspect", "container", c.Name, "registryMirror", strings.TrimSuffix(mirror, "/"))
+		log.WithCtx(context.Background()).Infow("RegistryMirrorInspect", "container", c.Name, "registryMirror", strings.TrimSuffix(mirror, "/"))
 		ref, err := newRef(mirror, c.CurrentImage.Repository)
 		if err != nil {
 			errs = append(errs, err)
@@ -165,13 +165,13 @@ func (g *Guard) RegistryMirrorInspect(c *containerInfo) error {
 				remoteErr = ErrGetRemoteImage
 				continue
 			}
-			log.Errorw("getRemoteImage", "err", err)
+			log.WithCtx(context.Background()).Errorw("getRemoteImage", "err", err)
 			errs = append(errs, err)
 			continue
 		}
 		file, err := img.ConfigFile()
 		if err != nil {
-			log.Error(err)
+			log.WithCtx(context.Background()).Error(err)
 			errs = append(errs, err)
 			continue
 		}
@@ -182,7 +182,7 @@ func (g *Guard) RegistryMirrorInspect(c *containerInfo) error {
 			Reference:   ref,
 			ImageID:     id.String(),
 		})
-		log.Infow("RegistryMirrorInspect", "container", c.Name, "ref", ref.Context(), "image", ref.String())
+		log.WithCtx(context.Background()).Infow("RegistryMirrorInspect", "container", c.Name, "ref", ref.Context(), "image", ref.String())
 	}
 	if remoteErr != nil {
 		errs = append(errs, remoteErr)

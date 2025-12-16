@@ -1,4 +1,4 @@
-FROM golang:1.23.1-bullseye AS builder
+FROM golang:1.24.5-bullseye AS builder
 WORKDIR /movieSpider
 ENV GOPROXY=https://goproxy.cn,direct
 COPY . .
@@ -9,7 +9,6 @@ COPY --from=builder /app/image_guard /app/image_guard
 RUN upx /app/image_guard
 
 FROM frolvlad/alpine-glibc
-MAINTAINER YCD "hnyoucd@gmail.com"
 WORKDIR /app
 ENV PATH=/app:$PATH
 ENV TZ=Asia/Shanghai
