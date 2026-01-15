@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/docker/docker/api/types/container"
 	"github.com/youcd/toolkit/log"
@@ -86,7 +87,8 @@ func Pipe(ctx context.Context, containers []string) {
 			defer wg.Done()
 
 			newImage := fmt.Sprintf("%s:%s", img.Reference.Context().RepositoryStr(), img.Reference.Identifier())
-			log.WithCtx(ctx).Infof("updating container: %s to release time:  %s", name, img.ImageCreate.Format("2006-01-02 15:04:05"))
+			location := time.Now().Location()
+			log.WithCtx(ctx).Infof("updating container: %s to release time:  %s", name, img.ImageCreate.In(location).Format(time.DateTime))
 			if err := guard.ImagePull(ctx, img.Repository, func(_ string) string { return newImage }); err != nil {
 				log.WithCtx(ctx).Errorf("pull image error: %v", err)
 				return
