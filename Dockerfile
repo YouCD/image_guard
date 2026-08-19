@@ -1,4 +1,4 @@
-FROM golang:1.24.5-bullseye AS builder
+FROM golang:1.26.0-bullseye AS builder
 WORKDIR /movieSpider
 ENV GOPROXY=https://goproxy.cn,direct
 COPY . .

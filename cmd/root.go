@@ -3,8 +3,9 @@ package cmd
 import (
 	"context"
 	"fmt"
-	"image_guard/guard"
 	"os"
+
+	"image_guard/guard"
 
 	"github.com/spf13/cobra"
 	"github.com/youcd/toolkit/log"
