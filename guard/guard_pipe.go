@@ -2,12 +2,12 @@ package guard
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"sync"
 	"time"
 
-	"github.com/docker/docker/api/types/container"
+	"github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/client"
 	"github.com/youcd/toolkit/log"
 )
 
@@ -86,10 +86,11 @@ func Pipe(ctx context.Context, containers []string) {
 		go func(name string, img *imageInfo) {
 			defer wg.Done()
 
-			newImage := fmt.Sprintf("%s:%s", img.Reference.Context().RepositoryStr(), img.Reference.Identifier())
+			// Preserve the full image name including registry prefix
+			newImage := img.Reference.String()
 			location := time.Now().Location()
-			log.WithCtx(ctx).Infof("updating container: %s to release time:  %s", name, img.ImageCreate.In(location).Format(time.DateTime))
-			if err := guard.ImagePull(ctx, img.Repository, func(_ string) string { return newImage }); err != nil {
+			log.WithCtx(ctx).Infof("updating container: %s to release time: %s, image: %s", name, img.ImageCreate.In(location).Format(time.DateTime), newImage)
+			if err := guard.ImagePull(ctx, img.Reference.String(), func(_ string) string { return newImage }); err != nil {
 				log.WithCtx(ctx).Errorf("pull image error: %v", err)
 				return
 			}
@@ -106,12 +107,12 @@ func Pipe(ctx context.Context, containers []string) {
 func getContainerJSONByName(ctx context.Context, names ...string) []container.InspectResponse {
 	var list []container.InspectResponse
 	for _, name := range names {
-		inspect, err := guard.DockerCLIClient.Client().ContainerInspect(ctx, name)
+		inspect, err := guard.DockerCLIClient.Client().ContainerInspect(ctx, name, client.ContainerInspectOptions{})
 		if err != nil {
 			log.WithCtx(ctx).Error(err)
 			continue
 		}
-		list = append(list, inspect)
+		list = append(list, inspect.Container)
 	}
 	return list
 }

@@ -11,12 +11,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/docker/docker/api/types"
-	"github.com/docker/docker/api/types/container"
 	"github.com/docker/docker/api/types/network"
 	"github.com/google/go-containerregistry/pkg/authn"
 	"github.com/google/go-containerregistry/pkg/name"
 	"github.com/google/go-containerregistry/pkg/v1/remote"
+	"github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/client"
 	"github.com/youcd/toolkit/docker"
 	"github.com/youcd/toolkit/log"
 )
@@ -100,7 +100,7 @@ func (g *Guard) UpdateContainerImage(ctx context.Context, name, image string) er
 		if err != nil {
 			return err
 		}
-		if err := g.DockerCLIClient.Client().ContainerStart(ctx, resp.ID, container.StartOptions{}); err != nil {
+		if _, err := g.DockerCLIClient.Client().ContainerStart(ctx, resp.ID, client.ContainerStartOptions{}); err != nil {
 			if strings.Contains(err.Error(), "no matching entries in passwd file") {
 				_ = g.ContainerRemove(ctx, name)
 				inspect.Config.User = ""
@@ -113,8 +113,8 @@ func (g *Guard) UpdateContainerImage(ctx context.Context, name, image string) er
 	return nil
 }
 
-func (g *Guard) ImageCreateTimeAndRepoTag(ctx context.Context, container types.ContainerJSON) (time.Time, string, error) {
-	img, _, err := g.DockerCLIClient.Client().ImageInspectWithRaw(ctx, container.Image)
+func (g *Guard) ImageCreateTimeAndRepoTag(ctx context.Context, c container.InspectResponse) (time.Time, string, error) {
+	img, err := g.DockerCLIClient.Client().ImageInspect(ctx, c.Image)
 	if err != nil {
 		return time.Time{}, "", err
 	}
@@ -130,11 +130,11 @@ func (g *Guard) ImageCreateTimeAndRepoTag(ctx context.Context, container types.C
 }
 
 func (g *Guard) ListRegistryMirrors(ctx context.Context) ([]string, error) {
-	info, err := g.DockerCLIClient.Client().Info(ctx)
+	info, err := g.DockerCLIClient.Client().Info(ctx, client.InfoOptions{})
 	if err != nil {
 		return nil, err
 	}
-	return info.RegistryConfig.Mirrors, nil
+	return info.Info.RegistryConfig.Mirrors, nil
 }
 
 func (g *Guard) RegistryMirrorInspect(c *containerInfo) error {
