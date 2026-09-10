@@ -122,11 +122,15 @@ func (g *Guard) ImageCreateTimeAndRepoTag(ctx context.Context, c container.Inspe
 	if err != nil {
 		return time.Time{}, "", err
 	}
-	if len(img.RepoTags) == 0 {
-		return created, "", nil
+	repoTag := ""
+	if c.Config != nil {
+		repoTag = c.Config.Image
 	}
-	log.WithCtx(ctx).Debugf("ImageCreateTimeAndRepoTag: %s, %s", created, img.RepoTags[0])
-	return created, img.RepoTags[0], nil
+	if repoTag == "" && len(img.RepoTags) > 0 {
+		repoTag = img.RepoTags[0]
+	}
+	log.WithCtx(ctx).Debugf("ImageCreateTimeAndRepoTag: %s, %s", created, repoTag)
+	return created, repoTag, nil
 }
 
 func (g *Guard) ListRegistryMirrors(ctx context.Context) ([]string, error) {
@@ -141,6 +145,11 @@ func (g *Guard) RegistryMirrorInspect(c *containerInfo) error {
 	refMap := make(map[string]struct{})
 	var refs []name.Reference
 	var errs []error
+
+	if ref, err := newRef("", c.CurrentImage.Repository); err == nil && ref.Context().RegistryStr() != "index.docker.io" {
+		refMap[ref.Name()] = struct{}{}
+		refs = append(refs, ref)
+	}
 
 	for _, mirror := range c.RegistryMirrors {
 		log.WithCtx(context.Background()).Infow("RegistryMirrorInspect", "container", c.Name, "registryMirror", strings.TrimSuffix(mirror, "/"))

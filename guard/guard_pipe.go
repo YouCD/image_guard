@@ -90,7 +90,7 @@ func Pipe(ctx context.Context, containers []string) {
 			newImage := img.Reference.String()
 			location := time.Now().Location()
 			log.WithCtx(ctx).Infof("updating container: %s to release time: %s, image: %s", name, img.ImageCreate.In(location).Format(time.DateTime), newImage)
-			if err := guard.ImagePull(ctx, img.Reference.String(), func(_ string) string { return newImage }); err != nil {
+			if err := guard.ImagePull(ctx, newImage, nil); err != nil {
 				log.WithCtx(ctx).Errorf("pull image error: %v", err)
 				return
 			}
