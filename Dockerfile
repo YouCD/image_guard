@@ -18,10 +18,17 @@ WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 
-# 复制源码并构建
+# 复制源码并构建（版本变量位于 image_guard/cmd 包，与 Makefile 保持一致）
 COPY . .
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
-    go build -ldflags="-w -s -X main.BuildDate=${BUILD_DATE}" -o /usr/local/bin/image_guard \
+    go build -trimpath \
+    -ldflags="-w -s \
+      -X image_guard/cmd.Version=${GIT_TAG} \
+      -X image_guard/cmd.commitID=${GIT_COMMIT} \
+      -X image_guard/cmd.buildTime=${BUILD_DATE} \
+      -X image_guard/cmd.goVersion=$(go env GOVERSION) \
+      -X image_guard/cmd.buildUser=$(whoami)" \
+    -o /usr/local/bin/image_guard \
     ./
 
 # 使用 upx 压缩二进制文件

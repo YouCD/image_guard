@@ -164,14 +164,9 @@ func (g *Guard) RegistryMirrorInspect(c *containerInfo) error {
 		}
 	}
 
-	var remoteErr error
 	for _, ref := range refs {
 		img, err := remote.Image(ref, remote.WithAuthFromKeychain(authn.DefaultKeychain), remote.WithTransport(defaultTransport))
 		if err != nil {
-			if errors.Is(err, ErrGetRemoteImage) {
-				remoteErr = ErrGetRemoteImage
-				continue
-			}
 			log.WithCtx(context.Background()).Errorw("getRemoteImage", "err", err)
 			errs = append(errs, err)
 			continue
@@ -191,9 +186,6 @@ func (g *Guard) RegistryMirrorInspect(c *containerInfo) error {
 		})
 		log.WithCtx(context.Background()).Infow("RegistryMirrorInspect", "container", c.Name, "ref", ref.Context(), "image", ref.String())
 	}
-	if remoteErr != nil {
-		errs = append(errs, remoteErr)
-	}
 	if len(errs) > 0 && len(c.RemoteImages) == 0 {
 		return errors.Join(errs...)
 	}
@@ -205,15 +197,20 @@ func newRef(mirror, repoTag string) (name.Reference, error) {
 	if err != nil {
 		return nil, err
 	}
-	if ref.Context().RegistryStr() == "index.docker.io" && mirror != "" {
-		u, err := url.Parse(mirror)
-		if err != nil {
-			return nil, err
-		}
-		if u.Scheme == "http" {
-			return name.NewTag(fmt.Sprintf("%s/%s", u.Host, repoTag), name.Insecure)
-		}
-		return name.NewTag(fmt.Sprintf("%s/%s", u.Host, repoTag))
+	// 非 docker hub 镜像不走 mirror；没有 mirror 时原样返回
+	if ref.Context().RegistryStr() != "index.docker.io" || mirror == "" {
+		return ref, nil
 	}
-	return ref, nil
+	// 不带 scheme 的 mirror 地址按 https 处理
+	if !strings.Contains(mirror, "://") {
+		mirror = "https://" + mirror
+	}
+	u, err := url.Parse(mirror)
+	if err != nil || u.Hostname() == "" {
+		return nil, fmt.Errorf("invalid registry mirror %q", mirror)
+	}
+	if u.Scheme == "http" {
+		return name.NewTag(fmt.Sprintf("%s/%s", u.Host, repoTag), name.Insecure)
+	}
+	return name.NewTag(fmt.Sprintf("%s/%s", u.Host, repoTag))
 }

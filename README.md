@@ -7,7 +7,7 @@
 - 监视指定容器的镜像更新
 - 支持 Docker registry mirrors
 - 自动拉取最新镜像并重启容器
-- 保留完整镜像名称（含 registry 前缀）
+- 更新后保持原镜像名不变（从 mirror 拉取后重打原 tag，如 emqx/emqx:latest 不会变成 mirror 前缀名）
 - 使用 Go 语言开发，单二进制文件部署
 
 ## 构建
