@@ -21,8 +21,10 @@ import (
 	"github.com/youcd/toolkit/log"
 )
 
-var ErrGetRemoteImage = errors.New("get remote image error")
-var ErrInvalidRegistryMirror = errors.New("invalid registry mirror")
+var (
+	ErrGetRemoteImage        = errors.New("get remote image error")
+	ErrInvalidRegistryMirror = errors.New("invalid registry mirror")
+)
 
 type (
 	imageInfo struct {
@@ -83,7 +85,7 @@ func NewGuard(ctx context.Context, containers []string) (*Guard, error) {
 func (g *Guard) UpdateContainerImage(ctx context.Context, name, image string) error {
 	inspect, err := g.Inspect(ctx, name)
 	if err != nil {
-		return fmt.Errorf("Inspect: %w", err)
+		return fmt.Errorf("Guard.Inspect: %w", err)
 	}
 	if err := g.ContainerRemove(ctx, name); err != nil {
 		return fmt.Errorf("ContainerRemove: %w", err)

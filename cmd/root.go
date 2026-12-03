@@ -11,14 +11,14 @@ import (
 	"github.com/youcd/toolkit/log"
 )
 
-//nolint:gochecknoglobals
+//nolint:gochecknoglobals // cobra 持久标志绑定与命令名, 包级共享无法避免
 var (
 	Name       = "image_guard"
 	schedule   string
 	containers []string
 )
 
-//nolint:gochecknoinits
+//nolint:gochecknoinits // cobra 子命令注册只能在 init 中完成
 func init() {
 	log.Init(nil)
 	log.SetLogLevel("info")
